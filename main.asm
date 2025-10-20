@@ -202,19 +202,128 @@ set_rune_color      sta rune_colors,x
                     jsr draw_player_runes
                     jmp main
 
+
+; +-------------------+
+; | SUBMIT RUNE GUESS |
+; | submit_rune_guess |
+; +-------------------+
+; |                   |
+; +-------------------+
+; | Arguments:        |
+; +-------------------+
+; |                   |
+; +-------------------+
 submit_rune_guess:
+                    jsr calculate_rune_pegs
+
                     ldx attempt
                     lda guess_pos_table_x,x
                     ldy guess_pos_table_y,x
                     jsr draw_player_runes
 
-                    inc attempt
+                    iny
+                    iny
+                    ldx focus_pegs
+output_focus_pegs   cpx #$00
+                    beq focus_pegs_done
+                    lda #$1f
+                    sta ($03),y
+                    lda #$01
+                    sta ($05),y
+                    iny
+                    dex
+                    jmp output_focus_pegs
+
+focus_pegs_done     ldx glimmer_pegs
+
+output_glimmer_pegs cpx #$00
+                    beq glimmer_pegs_done
+
+                    lda #$1f
+                    sta ($03),y
+                    lda #$00
+                    sta ($05),y
+                    iny
+                    dex
+                    jmp output_glimmer_pegs
+
+glimmer_pegs_done   inc attempt
 
                     lda #$15
                     sta move_cooldown
 
                     jmp main
 
+
+; +---------------------+
+; | CALCULATE RUNE PEGS |
+; | calculate_rune_pegs |
+; +---------------------+
+; |                     |
+; +---------------------+
+; | Arguments:          |
+; +---------------------+
+; |                     |
+; +---------------------+
+; | Returns:            |
+; +---------------------+
+; |                     |
+; +---------------------+
+rune_pos_counted .byte $00, $00, $00, $00, $00
+
+calculate_rune_pegs:
+                    lda #$00
+                    sta focus_pegs
+                    sta glimmer_pegs
+                    ldx rune_count
+
+clear_countpos_loop dex
+                    sta rune_pos_counted,x
+                    cpx #$00
+                    bne clear_countpos_loop
+
+                    dex
+mk_correct_pos_loop inx
+                    cpx rune_count
+                    beq mk_corr_loop_done
+
+                    lda rune_colors, x
+                    cmp correct_rune_colors, x
+                    bne mk_correct_pos_loop
+
+                    inc focus_pegs
+                    lda #$ff
+                    sta rune_pos_counted,x
+                    jmp mk_correct_pos_loop
+
+mk_corr_loop_done   ldy #$ff
+
+incorr_outer_loop   ldx #$ff
+                    iny
+                    cpy rune_count
+                    beq incorr_outer_done
+
+                    lda rune_pos_counted,y
+                    bmi incorr_outer_loop
+
+mk_incorr_pos_loop  inx
+                    cpx rune_count
+                    beq mk_incorr_loop_done
+
+                    lda rune_pos_counted,x
+                    bmi mk_incorr_pos_loop
+
+                    lda rune_colors,y
+                    cmp correct_rune_colors,x
+
+                    bne mk_incorr_pos_loop
+
+                    inc glimmer_pegs
+                    lda #$ff
+                    sta rune_pos_counted,x
+
+mk_incorr_loop_done jmp incorr_outer_loop
+incorr_outer_done   rts
 
 ; +------------------------------------------------------------+
 ; | DRAW RUNE CURSOR                                           |
@@ -559,11 +668,16 @@ found_level_start   tax
                     rts
 
 init_correct_rune_pattern:
-                    lda #$00
+                    lda #$03
                     sta correct_rune_color_0
-                    sta correct_rune_color_1
                     lda #$01
+                    sta correct_rune_color_1
+                    lda #$02
                     sta correct_rune_color_2
+                    lda #$04
+                    sta correct_rune_color_3
+                    lda #$00
+                    sta correct_rune_color_4
                     rts
 
 ; +---------------------------------------+
